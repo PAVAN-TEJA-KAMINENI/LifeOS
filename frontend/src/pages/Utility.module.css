@@ -1,0 +1,58 @@
+.panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.tabs {
+  display: flex;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  border: 0;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.notFound {
+  padding: 54px 24px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.notFound svg,
+.code {
+  color: var(--accent);
+}
+.code {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.3px;
+}
+.notFound h1 {
+  font-size: 32px;
+  letter-spacing: -1.4px;
+}
+.notFound p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.notFound a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  background: var(--accent);
+  color: white;
+  padding: 10px 14px;
+  border-radius: 9px;
+}
