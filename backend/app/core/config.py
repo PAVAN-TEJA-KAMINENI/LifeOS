@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     app_name: str = "LifeOS"
     environment: Literal["development", "test", "production"] = "development"
     debug: bool = False
+    database_url: str | None = None
 
 
 @lru_cache

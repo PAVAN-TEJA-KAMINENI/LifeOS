@@ -30,7 +30,6 @@
 
 ## Decisions to revisit
 
-- Associate extraction runs with the exact input file version before M3.
 - Define recurrence month-end behavior, custom frequencies, and occurrence uniqueness before M5.
 - Clarify evidence storage representations before M6.
 - Specify notification deduplication constraints before M7.
@@ -38,3 +37,24 @@
 - Confirm production hosting, object storage, email provider, and optional model policy when those decisions become relevant.
 
 Record the date, context, decision, and consequences for future changes. Baseline decisions require owner approval to change.
+
+## M1 follow-up
+
+Implemented: retain the applied baseline and add revision
+0002_extraction_provenance. A nullable source_document_file_id preserves existing
+runs and records the exact file version when known. A composite foreign key
+requires the file and run to share a document. Future extraction writers should
+supply this value. Downgrade removes the recorded reference.
+
+## Approved M1 domain constraints
+
+Revision 0003 records occurrence identity independently of the editable due date.
+A partial unique index excludes superseded versions and includes cancelled
+occurrences. No successor uniqueness constraint is added.
+
+Evidence uses document_file, uploaded and text representations. The existing
+single-target rule and file reference remain in place.
+
+Reminder and job key constraints remain unchanged. Dependency-cycle validation
+belongs to M5.4. Additional status vocabularies require separate approval.
+

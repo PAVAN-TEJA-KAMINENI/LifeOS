@@ -41,3 +41,20 @@ Start with native local processes while Docker Engine is unavailable. The baseli
 ## M0 boundary
 
 M0 establishes tooling, a minimal API health endpoint, a React shell, and automated checks. Database integration begins in M1. No domain modules or worker are implemented during M0.1.
+
+## M1 persistence boundary
+
+Internal repositories accept a SQLAlchemy session. The database_transaction
+context manager shares one session and transaction across repositories, committing
+on success and rolling back on exceptions. DatabaseService remains a convenience
+for single-operation transactions. No public CRUD routes are exposed.
+
+Extraction runs can record their source document file. The database enforces that
+the referenced file belongs to the run's document. Identity and cross-user
+integrity work remain outstanding.
+
+## Domain persistence constraints
+
+Revision 0003 adds stable occurrence identity and explicit evidence
+representations. Future recurrence services must preserve occurrence dates when
+editing deadlines or superseding records, using the shared transaction boundary.

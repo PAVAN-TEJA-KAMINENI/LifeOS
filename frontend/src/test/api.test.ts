@@ -41,6 +41,25 @@ describe("API client", () => {
     });
   });
 
+  it("reports a useful error for non-JSON proxy failures", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response("Upstream unavailable", { status: 502 }),
+        ),
+    );
+    await expect(createApiClient("").get("/health/live")).rejects.toMatchObject(
+      {
+        name: "ApiError",
+        status: 502,
+        code: "http_error",
+        message: "Request failed (502).",
+      },
+    );
+  });
+
   it("reports network failures", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     await expect(createApiClient("").get("/example")).rejects.toBeInstanceOf(

@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.11.16"
+          python-version: "3.12.10"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked mypy
+      - run: uv run --locked pytest
+
+      - name: Check offline Alembic SQL
+        run: |
+          uv run --locked alembic upgrade head --sql > /dev/null
+          uv run --locked alembic downgrade 0001_domain_baseline:base --sql > /dev/null
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.22.3"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11.25.0"
+      - name: Locate pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ runner.os }}-pnpm-11.25.0-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-11.25.0-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm format:check
+      - run: pnpm build
+
+  integration:
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.11.16"
+          python-version: "3.12.10"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.22.3"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11.25.0"
+      - run: uv sync --locked
+        working-directory: backend
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - name: Check health through the Vite proxy
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd backend && exec uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000) > "$RUNNER_TEMP/lifeos-api.log" 2>&1 &
+          api_pid=$!
+          (cd frontend && exec pnpm exec vite --host 127.0.0.1 --port 5173 --strictPort) > "$RUNNER_TEMP/lifeos-vite.log" 2>&1 &
+          vite_pid=$!
+          trap 'kill "$vite_pid" "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/health/live > "$RUNNER_TEMP/lifeos-health.json"; then
+              python -c 'import json, os; assert json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "lifeos-health.json"))) == {"status": "live"}'
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/lifeos-api.log" "$RUNNER_TEMP/lifeos-vite.log"
+          exit 1

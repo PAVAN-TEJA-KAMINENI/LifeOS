@@ -19,7 +19,7 @@ The baseline describes users, oauth_accounts, user_sessions, and user_settings. 
 | extraction_runs | id, user_id, document_id, status, extractor_version, started_at, finished_at, error_code, error_summary, created_at |
 | extracted_fields | id, user_id, extraction_run_id, field_key, ordinal, raw_value, normalized_value, user_value, value_type, confidence, source_reference, review_status, timestamps |
 
-File versions have a unique document and version number and at most one current version. A field key and ordinal are unique within a run. The exact file version used by a run needs a decision before M3.
+File versions have a unique document and version number and at most one current version. A field key and ordinal are unique within a run. A run may reference its exact source file version through source_document_file_id. The composite foreign key requires the file to belong to the same document. Existing runs may have no recorded source.
 
 ## Assets and obligations
 
@@ -32,7 +32,7 @@ File versions have a unique document and version number and at most one current 
 | obligations | id, user_id, optional asset_id and schedule_id, title, description, obligation_type, status, progress_status, due_date, amount, currency, source_type, confidence, completed_at, supersedes_obligation_id, timestamps |
 | obligation_documents | obligation_id, document_id, user_id, relationship_type, created_at |
 
-The two link tables use composite primary keys. A schedule is a rule and each occurrence is a separate obligation. Administrative status and progress are stored separately. Due-soon and overdue are derived conditions. Occurrence uniqueness and month-end behavior remain open decisions.
+The two link tables use composite primary keys. A schedule is a rule and each occurrence is a separate obligation. Administrative status and progress are stored separately. Due-soon and overdue are derived conditions. Revision 0003 adds occurrence_date and a unique index for non-superseded versions. The occurrence date is independent of due_date.
 
 ## Actions and verification
 
@@ -43,7 +43,7 @@ The two link tables use composite primary keys. A schedule is a rule and each oc
 | evidence | id, user_id, action_id or obligation_id, document_file_id, storage_key, evidence_type, note, created_at |
 | verifications | id, user_id, action_id or obligation_id, optional evidence_id, status, note, verified_at, created_at |
 
-Each evidence or verification row targets exactly one action or obligation. Verification decisions are retained as history. Dependency cycles and the distinction between file references and separate evidence storage require implementation decisions.
+Each evidence or verification row targets exactly one action or obligation. Verification decisions are retained as history. Indirect dependency-cycle validation belongs to M5.4. Evidence representation is constrained by revision 0003.
 
 ## Scheduling and operations
 
@@ -61,4 +61,60 @@ The baseline defines indexes for common user, status, date, and queue lookups. R
 
 Obligation status is proposed, active, cancelled, or superseded. Progress is open, in_progress, awaiting_verification, or verified. Suggestions are pending, accepted, rejected, or dismissed. Preserve important history when archiving records.
 
-This document summarizes the supplied model. The original specification remains the reference for field lengths, detailed constraints, indexes, and status lists. No migrations or schema have been created in M0.1.
+This document summarizes the supplied model. The original specification remains the reference for field lengths, detailed constraints, indexes, and status lists. The current initial migration covers the non-authentication domain mappings. Identity provider and session tables and cross-user integrity enforcement remain outstanding. Internal repository operations are available without public CRUD routes. See backend/README.md for migration and test commands.
+
+## M1 mapping coverage
+
+The baseline maps 21 tables; revision 0002_extraction_provenance adds the optional source-file reference. The offline migration metadata test compares
+column types, nullability, primary-key flags, server defaults, foreign keys,
+unique and check constraints, and indexes (including PostgreSQL predicates)
+with the ORM mappings. It does not replace execution against PostgreSQL.
+
+| Area | Tables | Status |
+| --- | --- | --- |
+| Identity and settings | users, user_settings | Mapped; oauth_accounts and user_sessions remain blocked pending authorized review. |
+| Documents and extraction | documents, document_files, extraction_runs, extracted_fields | Mapped |
+| Assets | assets, asset_documents | Mapped |
+| Obligations | obligations, obligation_schedules, obligation_documents, obligation_suggestions | Mapped |
+| Actions and verification | actions, action_dependencies, evidence, verifications | Mapped |
+| Scheduling and operations | reminders, notifications, notification_attempts, background_jobs, audit_logs | Mapped |
+
+Ownership columns alone do not establish cross-user integrity. Cross-user
+integrity and identity-specific design remain blocked pending authorized review.
+No public CRUD routes are provided. File-version provenance, schedule occurrence
+uniqueness and month-end behavior, dependency cycles, and evidence storage
+semantics remain open decisions as noted above.
+
+## M1 follow-up status
+
+Revision 0002_extraction_provenance adds a nullable source file reference and
+same-document foreign key. Existing rows are preserved with a null reference.
+Downgrading to 0001 removes the reference and therefore loses any values recorded
+in that column. Preserve those values before any real downgrade.
+
+Identity-provider accounts and sessions remain unimplemented. Cross-user integrity
+requires a separate authorized review and implementation. The test fixture refuses
+live tests unless the selected database is named lifeos_test.
+
+The current schema retains global uniqueness for reminder dedupe_key and for
+non-null job dedupe_key. Recurrence occurrence uniqueness, dependency cycles,
+evidence storage rules and remaining status vocabularies still require approved
+design decisions. See DECISIONS.md for proposals.
+
+## Revision 0003 domain constraints
+
+An obligation has both schedule_id and occurrence_date, or neither. The partial
+unique index permits one non-superseded record per schedule and occurrence date.
+Cancelled records still occupy the occurrence. Superseded versions retain the
+same occurrence date and remain available as history. The database does not
+automatically populate or freeze the date; future writers must preserve it.
+
+Evidence types are document_file, uploaded and text. Document-file evidence
+requires a file reference and no storage key. Uploaded evidence requires a
+nonblank storage key and no document-file reference. Text evidence requires a
+nonblank note and neither file reference. File evidence may also have a note.
+Exactly one action or obligation target remains required.
+
+Revision 0003 does not infer dates or rewrite historical records. Existing
+scheduled obligations without occurrence dates or incompatible evidence cause
+the upgrade to fail. Reconcile these records before applying the revision.
