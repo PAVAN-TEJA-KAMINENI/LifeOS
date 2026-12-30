@@ -1,5 +1,6 @@
 """Import domain mappings for SQLAlchemy metadata registration."""
 
+from app.models.auth import OAuthAccount, OAuthState, UserSession
 from app.models.base import Base
 from app.models.documents import (
     Document,
@@ -33,6 +34,9 @@ __all__ = [
     "Base",
     "User",
     "UserSettings",
+    "OAuthAccount",
+    "UserSession",
+    "OAuthState",
     "Document",
     "DocumentFile",
     "ExtractionRun",

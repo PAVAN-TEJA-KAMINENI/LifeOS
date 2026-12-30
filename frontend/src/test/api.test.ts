@@ -77,4 +77,26 @@ describe("API client", () => {
     await expect(getLiveness()).resolves.toEqual({ status: "live" });
     expect(fetchMock).toHaveBeenCalledWith("/health/live", expect.any(Object));
   });
+
+  it("forwards CSRF cookie header on state-changing requests", async () => {
+    document.cookie = "lifeos_csrf=abc123; path=/";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await createApiClient("").post("/api/v1/assets", { name: "Car" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/assets",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+        headers: expect.objectContaining({
+          "Content-Type": "application/json",
+          "X-CSRF-Token": "abc123",
+        }),
+      }),
+    );
+  });
 });

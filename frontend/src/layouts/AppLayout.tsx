@@ -14,21 +14,30 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { useAuth } from "../app/auth";
 import { Brand, BrandMark } from "../components/Brand";
 import { navigation } from "../app/navigation";
+import { apiClient } from "../services/api";
+import type { SearchResponse, SearchResultItem } from "../types/api";
 import styles from "./AppLayout.module.css";
 
 export function AppLayout() {
+  const { user, status, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [remoteResults, setRemoteResults] = useState<SearchResultItem[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const current =
-    navigation.find((item) => item.path === location.pathname)?.label ?? "Page";
+    navigation.find(
+      (item) =>
+        item.path === location.pathname ||
+        (item.path !== "/" && location.pathname.startsWith(item.path + "/")),
+    )?.label ?? "Page";
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
@@ -50,6 +59,29 @@ export function AppLayout() {
     if (searchOpen) input.current?.focus();
   }, [searchOpen]);
 
+  useEffect(() => {
+    if (!searchOpen || status !== "authenticated" || !query.trim()) {
+      setRemoteResults([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      apiClient
+        .get<SearchResponse>(
+          `/api/v1/search?q=${encodeURIComponent(query.trim())}`,
+          controller.signal,
+        )
+        .then((res) => setRemoteResults(res.results))
+        .catch(() => {
+          if (!controller.signal.aborted) setRemoteResults([]);
+        });
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, searchOpen, status]);
+
   function closeSearch() {
     setSearchOpen(false);
     searchButton.current?.focus();
@@ -58,6 +90,8 @@ export function AppLayout() {
   const results = navigation.filter((item) =>
     item.label.toLowerCase().includes(query.toLowerCase()),
   );
+  const profileLabel = user?.display_name ?? user?.email ?? "Account";
+  const avatarLetter = (profileLabel[0] ?? "P").toUpperCase();
 
   return (
     <div className={`${styles.shell} ${collapsed ? styles.collapsed : ""}`}>
@@ -156,8 +190,8 @@ export function AppLayout() {
             </button>
             <details className={styles.profile}>
               <summary>
-                <span className={styles.avatar}>P</span>
-                <span className={styles.profileName}>Personal</span>
+                <span className={styles.avatar}>{avatarLetter}</span>
+                <span className={styles.profileName}>{profileLabel}</span>
                 <ChevronDown size={15} />
               </summary>
               <div
@@ -170,8 +204,26 @@ export function AppLayout() {
               >
                 <span className={styles.menuCaption}>Workspace menu</span>
                 <Link to="/settings">Settings</Link>
-                <Link to="/login">Login preview</Link>
-                <Link to="/register">Registration preview</Link>
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    style={{
+                      background: "none",
+                      border: 0,
+                      padding: "8px 10px",
+                      textAlign: "left",
+                      fontSize: 13,
+                    }}
+                  >
+                    Sign out
+                  </button>
+                ) : (
+                  <>
+                    <Link to="/login">Sign in</Link>
+                    <Link to="/register">Create account</Link>
+                  </>
+                )}
               </div>
             </details>
           </div>
@@ -199,12 +251,32 @@ export function AppLayout() {
                 ref={input}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Find a workspace page…"
+                placeholder="Search pages or records…"
               />
               <button onClick={closeSearch} aria-label="Close search">
                 <X size={18} />
               </button>
             </div>
+            {remoteResults.length > 0 && (
+              <>
+                <div className={styles.resultLabel}>RECORDS</div>
+                <div className={styles.results}>
+                  {remoteResults.map((item) => (
+                    <button
+                      key={`${item.kind}-${item.id}`}
+                      onClick={() => {
+                        navigate(item.path);
+                        closeSearch();
+                      }}
+                    >
+                      <span>{item.kind}</span>
+                      {item.title}
+                      <span>↗</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <div className={styles.resultLabel}>PAGES</div>
             <div className={styles.results}>
               {results.map(({ label, path, icon: Icon }) => (
@@ -220,12 +292,12 @@ export function AppLayout() {
                   <span>↗</span>
                 </button>
               ))}
-              {results.length === 0 && (
-                <p>No matching pages. Try a different search.</p>
+              {results.length === 0 && remoteResults.length === 0 && (
+                <p>No matching pages or records. Try a different search.</p>
               )}
             </div>
             <div className={styles.dialogHint}>
-              Search navigation · Esc to close
+              Search navigation and records · Esc to close
             </div>
           </section>
         </div>

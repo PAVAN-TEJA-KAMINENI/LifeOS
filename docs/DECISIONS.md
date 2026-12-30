@@ -58,3 +58,13 @@ single-target rule and file reference remain in place.
 Reminder and job key constraints remain unchanged. Dependency-cycle validation
 belongs to M5.4. Additional status vocabularies require separate approval.
 
+## Remaining-work implementation decisions (2026-12-30)
+
+- **Auth packages:** Added free open-source `argon2-cffi` (Argon2id required by `SECURITY.md`) and `python-multipart` (FastAPI multipart uploads).
+- **Revision 0004 (`0004_auth_and_sessions`):** Added nullable `users.password_hash` and `users.email_verified_at`, plus `oauth_accounts` (storing no Google access/refresh tokens), `user_sessions` (SHA-256 token digests only), and `oauth_states`.
+- **Google OIDC:** Authorization-start and unlink routes are implemented with minimal `openid email profile` scopes and durable state/nonce rows. Callback token exchange returns `501` until owner-approved Google credentials and ID-token signature verification are provisioned.
+- **PDF/OCR extraction:** Left `PyMuPDF` out pending AGPL licensing approval. Implemented `DefaultTextExtractor` with native UTF-8 `text/plain` extraction and structured `pdf_extractor_pending_decision` / `ocr_pending_decision` failures so the adapter can be swapped cleanly once approved.
+- **Frontend state:** Kept zero new frontend dependencies (React Context + `apiClient` with `X-CSRF-Token` cookie forwarding + CSS Modules). TanStack Query, React Hook Form, and Zod remain optional future upgrades.
+- **Email delivery:** External email reminders remain rejected (`422 channel_outside_p0`) per P0 scope; only `in_app` delivery is enabled.
+- **Custom recurrence:** `custom` schedule frequency remains rejected pending a defined calendar contract.
+

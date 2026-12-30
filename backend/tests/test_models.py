@@ -12,6 +12,9 @@ def test_domain_mappings_configure() -> None:
     assert {
         "users",
         "user_settings",
+        "oauth_accounts",
+        "user_sessions",
+        "oauth_states",
         "documents",
         "document_files",
         "extraction_runs",

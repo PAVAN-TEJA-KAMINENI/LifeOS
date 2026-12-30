@@ -118,3 +118,16 @@ Exactly one action or obligation target remains required.
 Revision 0003 does not infer dates or rewrite historical records. Existing
 scheduled obligations without occurrence dates or incompatible evidence cause
 the upgrade to fail. Reconcile these records before applying the revision.
+
+## Revision 0004 auth and sessions
+
+Revision `0004_auth_and_sessions` adds nullable `password_hash` and
+`email_verified_at` columns to `users` and introduces:
+
+| Table | Purpose |
+| --- | --- |
+| `oauth_accounts` | Linked external identities (`provider='google'`, `provider_subject`, `email`); stores no provider access/refresh tokens |
+| `user_sessions` | Backend-managed sessions storing only SHA-256 `token_hash`, expiry, and revocation timestamp |
+| `oauth_states` | Short-lived server-side OAuth `state_hash`, `nonce`, and `flow` (`login`/`link`) |
+
+Downgrading `0004` drops those three tables and removes the two added `users` columns.

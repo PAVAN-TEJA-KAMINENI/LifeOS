@@ -70,6 +70,11 @@ def test_initial_migration_matches_mappings():
 
     # Compare the immutable baseline with the corresponding pre-follow-up projection.
     expected_tables = {name: table_signature(table) for name, table in Base.metadata.tables.items()}
+    for auth_table in ("oauth_accounts", "user_sessions", "oauth_states"):
+        expected_tables.pop(auth_table)
+    user_columns, _ = expected_tables["users"]
+    user_columns.pop("password_hash")
+    user_columns.pop("email_verified_at")
     columns, constraints = expected_tables["extraction_runs"]
     columns.pop("source_document_file_id")
     constraints.remove(("fk", ("document_files.document_id", "document_files.id")))
@@ -104,7 +109,8 @@ def test_initial_migration_matches_mappings():
         )
         for name, table in Base.metadata.tables.items()
         for index in table.indexes
-        if index.name
+        if name not in {"oauth_accounts", "user_sessions", "oauth_states"}
+        and index.name
         not in {"ix_extraction_runs_source_document_file_id", "uq_obligations_current_occurrence"}
     }
     assert indexes == expected_indexes
@@ -213,3 +219,74 @@ def test_domain_revision_matches_model_constraints():
     }
     column = Base.metadata.tables["obligations"].c.occurrence_date
     assert columns == {("obligations", column.name): (str(column.type), column.nullable)}
+
+
+def test_auth_migration_matches_mappings():
+    path = Path(__file__).resolve().parents[1] / "alembic/versions/0004_auth_and_sessions.py"
+    revision = run_path(str(path))
+    assert revision["down_revision"] == "0003_m1_domain_constraints"
+    tables = {}
+    indexes = {}
+    added_columns = {}
+    create_table = Operations.create_table
+    create_index = Operations.create_index
+    add_column = Operations.add_column
+
+    def record_table(self, name, *args, **kwargs):
+        table = create_table(self, name, *args, **kwargs)
+        tables[name] = table_signature(table)
+        return table
+
+    def record_index(self, name, table_name, columns, *args, **kwargs):
+        indexes[(table_name, name)] = (
+            tuple(columns),
+            bool(kwargs.get("unique", False)),
+        )
+        return create_index(self, name, table_name, columns, *args, **kwargs)
+
+    def record_column(self, table_name, column, *args, **kwargs):
+        added_columns[(table_name, column.name)] = (str(column.type), column.nullable)
+        return add_column(self, table_name, column, *args, **kwargs)
+
+    output = StringIO()
+    context = MigrationContext.configure(
+        dialect_name="postgresql", opts={"as_sql": True, "output_buffer": output}
+    )
+    with (
+        patch.object(Operations, "create_table", record_table),
+        patch.object(Operations, "create_index", record_index),
+        patch.object(Operations, "add_column", record_column),
+        Operations.context(context),
+    ):
+        revision["upgrade"]()
+    upgrade_sql = output.getvalue()
+    output.seek(0)
+    output.truncate()
+    with Operations.context(context):
+        revision["downgrade"]()
+    downgrade_sql = output.getvalue()
+
+    auth_tables = ("oauth_accounts", "user_sessions", "oauth_states")
+    expected_tables = {name: table_signature(Base.metadata.tables[name]) for name in auth_tables}
+    assert tables == expected_tables
+    expected_indexes = {
+        (name, index.name): (tuple(c.name for c in index.columns), bool(index.unique))
+        for name in auth_tables
+        for index in Base.metadata.tables[name].indexes
+    }
+    assert indexes == expected_indexes
+    assert added_columns == {
+        ("users", "password_hash"): (
+            str(Base.metadata.tables["users"].c.password_hash.type),
+            True,
+        ),
+        ("users", "email_verified_at"): (
+            str(Base.metadata.tables["users"].c.email_verified_at.type),
+            True,
+        ),
+    }
+    assert "CREATE TABLE oauth_accounts" in upgrade_sql
+    assert "CREATE TABLE user_sessions" in upgrade_sql
+    assert "CREATE TABLE oauth_states" in upgrade_sql
+    assert "DROP TABLE oauth_states" in downgrade_sql
+    assert "DROP COLUMN password_hash" in downgrade_sql

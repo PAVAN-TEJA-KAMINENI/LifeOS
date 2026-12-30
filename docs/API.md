@@ -25,6 +25,6 @@ GET /health/live reports that the process responds. GET /health/ready is planned
 | Evidence | POST /actions/{id}/evidence, POST /obligations/{id}/evidence, POST /actions/{id}/verify, POST /obligations/{id}/verify |
 | Reminders | GET /reminders, POST /obligations/{id}/reminders, DELETE /reminders/{id} |
 | Notifications | GET /notifications, POST /notifications/{id}/read |
-| Dashboard | GET /dashboard/summary, GET /dashboard/activity |
+| Dashboard | GET /dashboard/summary, GET /dashboard/activity, GET /search |
 
-These are the baseline inventory. Final payloads and any route adjustments are resolved in the corresponding milestone.
+These are the baseline inventory. Additional implemented convenience routes include `POST /documents/{id}/extractions/run`, `GET /documents/{id}/extractions`, `DELETE /assets/{id}/documents/{document_id}`, `PATCH /obligation-schedules/{id}`, `POST /obligation-schedules/{id}/generate`, `GET /actions`, `POST /actions/{id}/dependencies`, `DELETE /actions/{id}/dependencies/{depends_on_id}`, `GET /actions/{id}/evidence`, `GET /obligations/{id}/evidence`, `GET /actions/{id}/verifications`, and `GET /obligations/{id}/verifications`. See `docs/OPERATIONS.md` for runtime configuration.

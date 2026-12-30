@@ -16,16 +16,16 @@ The task split is a working proposal within the approved M0 scope. Each task rem
 
 ## Later milestones
 
-| Milestone | Scope |
-| --- | --- |
-| M1 | PostgreSQL, SQLAlchemy, Alembic and database foundation; identity and cross-user integrity remain outstanding |
-| M2 | Identity work remains separately scheduled; document storage, versions, upload, listing, detail, and download |
-| M3 | PDF extraction, OCR, classification, fields, and review |
-| M4 | Assets and document relationships |
-| M5 | Obligations, suggestions, review, recurring schedules, and dependency validation (M5.4) |
-| M6 | Actions, background-job infrastructure (M6.1), and reminder scheduling and delivery |
-| M7 | Evidence, verification history, and in-app notifications |
-| M8 | Dashboard, baseline search, audit, release documentation, and deployment readiness |
+| Milestone | Scope | State |
+| --- | --- | --- |
+| M1 | PostgreSQL, SQLAlchemy, Alembic revisions 0001–0004 and database foundation | Implemented (live PostgreSQL verification pending configured `lifeos_test`) |
+| M2 | Argon2id auth, HttpOnly cookie sessions, CSRF, Google OIDC scaffolding, private local storage, document upload/versioning/metadata/download | Implemented (Google OIDC token exchange & live PostgreSQL tests pending credentials/review) |
+| M3 | Deterministic extraction workflow, provenance, field review, pending obligation suggestions | Implemented for `text/plain` (PDF/OCR adapters pending licensing/deployment decision) |
+| M4 | Assets CRUD, pagination, filters, and document linking | Implemented |
+| M5 | Obligations, suggestion approval, cancellation, supersession, and recurring schedule generation with month-end clamping | Implemented (`custom` frequency deferred) |
+| M6 | Action ordering, completion, skipping, cycle-checked dependencies, durable job worker, reminder scheduling and in-app delivery | Implemented |
+| M7 | Evidence representations, immutable verification history, and notifications read state | Implemented (external email deferred outside P0) |
+| M8 | Real dashboard summaries, audit activity history, baseline search, operational docs | Implemented |
 
 Complete and review each milestone before expanding scope. P1 and P2 are deferred until P0 is useful and reliable.
 

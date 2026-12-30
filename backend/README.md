@@ -163,3 +163,29 @@ For live verification against the dedicated lifeos_test database, run:
 ~~~powershell
 uv run --locked pytest --run-postgres tests/test_postgres_migrations.py tests/test_postgres_repository.py tests/test_postgres_domain_constraints.py
 ~~~
+
+## Document metadata schemas
+
+`app.schemas.documents` defines internal metadata update and document/version
+response shapes. These schemas do not expose routes or implement file storage.
+Run `uv run --locked pytest tests/test_document_schemas.py` for their offline tests.
+
+`app.services.document_versions` appends supplied version metadata in one
+transaction, preserving earlier versions and switching the current version.
+PostgreSQL serializes allocation with a document row lock. The caller is
+responsible for establishing access and handling file bytes. The service is not
+an API endpoint. Offline persistence tests run with
+`uv run --locked pytest tests/test_document_versions.py`.
+
+## Internal domain helpers
+
+`app.services.recurrence` calculates daily, weekly, monthly, quarterly and yearly
+occurrences from the original anchor. Month-end dates clamp to the last day
+of the target month without changing the anchor. Custom rules are not supported.
+
+`app.services.action_dependencies` checks whether a proposed edge would introduce
+a dependency cycle. Persistence callers must coordinate concurrent changes.
+
+`app.services.extraction_rules` suggests explicitly labelled ISO due dates and
+currency amounts from already extracted text, retaining character offsets for
+review. It does not parse PDFs, perform OCR, or persist suggestions.

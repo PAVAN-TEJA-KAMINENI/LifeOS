@@ -20,3 +20,8 @@ coverage/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local generated logs and caches
+*.log
+.cache/
+*.tsbuildinfo
