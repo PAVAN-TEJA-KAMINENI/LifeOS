@@ -40,7 +40,8 @@ def normalize_bill_correction(key: str, value: Any) -> dict[str, object]:
             amount = Decimal(text.replace("₹", "").replace(",", "").strip())
             if not amount.is_finite() or amount <= 0 or amount >= Decimal("1000000000000"):
                 raise InvalidOperation
-            if amount.as_tuple().exponent < -2:
+            exponent = amount.as_tuple().exponent
+            if isinstance(exponent, int) and exponent < -2:
                 raise InvalidOperation
         except InvalidOperation as exc:
             raise AppError(
