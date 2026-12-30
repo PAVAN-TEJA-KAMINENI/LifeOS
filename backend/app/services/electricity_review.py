@@ -8,8 +8,14 @@ from app.core.errors import AppError
 
 BILL_FIELDS = frozenset(
     {
-        "provider", "consumer_number", "billing_period", "bill_date", "due_date",
-        "units_consumed", "total_amount", "payment_status",
+        "provider",
+        "consumer_number",
+        "billing_period",
+        "bill_date",
+        "due_date",
+        "units_consumed",
+        "total_amount",
+        "payment_status",
     }
 )
 
@@ -37,7 +43,9 @@ def normalize_bill_correction(key: str, value: Any) -> dict[str, object]:
             if amount.as_tuple().exponent < -2:
                 raise InvalidOperation
         except InvalidOperation as exc:
-            raise AppError("invalid_field", "Amount must be a positive INR value.", status_code=422) from exc
+            raise AppError(
+                "invalid_field", "Amount must be a positive INR value.", status_code=422
+            ) from exc
         return {"amount": str(amount), "currency": "INR"}
     if key == "units_consumed":
         try:
@@ -45,7 +53,9 @@ def normalize_bill_correction(key: str, value: Any) -> dict[str, object]:
             if units < 0:
                 raise ValueError
         except ValueError as exc:
-            raise AppError("invalid_field", "Units must be a nonnegative integer.", status_code=422) from exc
+            raise AppError(
+                "invalid_field", "Units must be a nonnegative integer.", status_code=422
+            ) from exc
         return {"value": units}
     if key == "payment_status":
         if text.lower() not in {"paid", "unpaid", "overdue"}:
@@ -74,7 +84,8 @@ def bill_payment_values(fields: list[Any]) -> tuple[date, Decimal, str]:
             raise ValueError
     except (KeyError, ValueError, InvalidOperation) as exc:
         raise AppError(
-            "incomplete_bill", "Review the payment status, due date and amount before confirming.",
+            "incomplete_bill",
+            "Review the payment status, due date and amount before confirming.",
             status_code=422,
         ) from exc
     return due, amount, currency
